@@ -66,6 +66,22 @@
   .team1 { background: #2f6db5; }
   .row .side { width: 64px; padding: 0; font-weight: 600; }
 
+  /* drag to reorder */
+  .grip {
+    flex: none; width: 32px; margin-left: -8px; padding: 0; border: 0; background: none;
+    font-size: 20px; color: var(--muted); touch-action: none; cursor: grab;
+  }
+  .phead .grip { margin-right: -4px; }
+  .sliding { transition: transform .15s; }
+  .dragging { position: relative; z-index: 3; box-shadow: 0 6px 18px #0006 !important; }
+  .row.dragging { background: var(--card); border-radius: 10px; }
+  #hint {
+    position: fixed; z-index: 20; top: calc(env(safe-area-inset-top) + 4px); left: 10px; right: 10px;
+    text-align: center; background: var(--ink); color: var(--bg); padding: 8px 14px; border-radius: 10px; font-size: 15px;
+    pointer-events: none;
+  }
+  #hint:empty { display: none; }
+
   /* teams, results, night summary */
   .chip { flex: none; width: 22px; height: 22px; border-radius: 6px; font-size: 13px; font-weight: 700; display: grid; place-items: center; }
   .teams { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 6px; }
@@ -155,6 +171,7 @@
 <main id="main"></main>
 <footer id="pad" hidden></footer>
 <div id="party" role="status"></div>
+<div id="hint" role="status"></div>
 <div class="shade" id="dialog" hidden><div class="card" role="dialog" aria-modal="true"></div></div>
 
 <script>
@@ -277,6 +294,19 @@ function nextTurn(players, focus) {
   });
   return turn;
 }
+// How far along a bowler is, in boxes. Being partway through a box counts as a half.
+function progress(player) {
+  const f = nextBox(player);
+  return f === -1 ? 10 : f + (player.frames[f].length ? 0.5 : 0);
+}
+
+// The highest place bowler p can be moved to: nobody moves above someone who is further along.
+// People who have left don't get in the way.
+function highestPlace(players, p) {
+  let to = p;
+  while (to > 0 && (players[p].out || players[to - 1].out || progress(players[p]) >= progress(players[to - 1]))) to--;
+  return to;
+}
 // ---- end scoring rules ----
 
 const KEY = 'candlepin-scores-v1';
@@ -382,6 +412,94 @@ function undo() {
 function finishCurrentBox() {
   const t = nextTurn(state.players, state.focus);
   if (t && state.players[t.p].frames[t.f].length) state.focus = t.p;
+}
+
+function movePlayer(from, to) {
+  change(() => {
+    // Someone partway through a box finishes it. Otherwise the new order decides who is next.
+    finishCurrentBox();
+    const current = state.focus === null ? null : state.players[state.focus];
+    const keep = current && nextBox(current) !== -1 && current.frames[nextBox(current)].length;
+    state.players.splice(to, 0, ...state.players.splice(from, 1));
+    state.focus = keep ? state.players.indexOf(current) : null;
+  });
+}
+
+let hintTimer;
+function hint(text) {
+  if ($('hint').textContent !== text) $('hint').textContent = text;
+  clearTimeout(hintTimer);
+  hintTimer = setTimeout(() => { $('hint').textContent = ''; }, 2500);
+}
+
+let stopDrag = null; // ends the drag in progress, if there is one
+
+// The grip that moves item `from` of a list. `min` is the highest place allowed, and `why` says what's in the way.
+function grip(name, from, getItems, min, why, drop) {
+  const handle = el('button', { className: 'grip', textContent: '≡', ariaLabel: `Move ${name}. Drag, or use the up and down arrow keys.` });
+
+  handle.onkeydown = e => {
+    const to = from + (e.key === 'ArrowDown') - (e.key === 'ArrowUp');
+    if (to === from) return;
+    e.preventDefault();
+    if (to < min) { if (why) hint(why); } else if (to < getItems().length) {
+      drop(to);
+      document.querySelectorAll('.grip')[to].focus();
+    }
+  };
+
+  handle.onpointerdown = e => {
+    if (stopDrag || !e.isPrimary || e.button) return;
+    e.preventDefault();
+    const main = $('main'), items = getItems(), card = items[from];
+    const spots = items.map(n => ({ top: n.offsetTop, height: n.offsetHeight }));
+    const last = spots[spots.length - 1], me = spots[from];
+    const step = me.height + parseFloat(getComputedStyle(card).marginBottom);
+    const highest = spots[min].top - me.top, lowest = last.top + last.height - me.top - me.height;
+    const startY = e.clientY, startScroll = main.scrollTop;
+    let y = startY, to = from, frame;
+
+    const layout = () => {
+      const wanted = y - startY + main.scrollTop - startScroll;
+      const dy = Math.max(highest, Math.min(lowest, wanted));
+      const top = me.top + dy, bottom = top + me.height;
+      to = from;
+      spots.forEach((spot, i) => {
+        const middle = spot.top + spot.height / 2;
+        if (i >= min && i < from && top < middle) to = Math.min(to, i);
+        if (i > from && bottom > middle) to = Math.max(to, i);
+      });
+      items.forEach((n, i) => {
+        const shift = i === from ? dy : i >= to && i < from ? step : i <= to && i > from ? -step : 0;
+        n.style.transform = shift ? `translateY(${shift}px)` : '';
+      });
+      if (why && wanted < highest - 20) hint(why);
+    };
+    // Near the top or bottom edge, scroll the list along.
+    const scroll = () => {
+      const area = main.getBoundingClientRect();
+      const by = Math.abs(y - startY) < 8 ? 0 : y < area.top + 40 ? -7 : y > area.bottom - 40 ? 7 : 0;
+      if (by) { main.scrollTop += by; layout(); }
+      frame = requestAnimationFrame(scroll);
+    };
+    const move = ev => { if (ev.pointerId === e.pointerId) { y = ev.clientY; layout(); } };
+    const up = ev => { if (ev.pointerId === e.pointerId) { move(ev); const place = to; stopDrag(); if (place !== from) drop(place); } };
+    const cancel = ev => { if (ev.pointerId === e.pointerId) stopDrag(); };
+    stopDrag = () => {
+      stopDrag = null;
+      cancelAnimationFrame(frame);
+      removeEventListener('pointermove', move);
+      removeEventListener('pointerup', up);
+      removeEventListener('pointercancel', cancel);
+      items.forEach(n => { n.style.transform = ''; n.classList.remove('sliding', 'dragging'); });
+    };
+    items.forEach((n, i) => n.classList.add(i === from ? 'dragging' : 'sliding'));
+    addEventListener('pointermove', move);
+    addEventListener('pointerup', up);
+    addEventListener('pointercancel', cancel);
+    frame = requestAnimationFrame(scroll);
+  };
+  return handle;
 }
 
 function addBowler() {
@@ -602,6 +720,10 @@ function renderSetup() {
   const mode = (value, label) => el('button', { textContent: label, ariaPressed: String(state.teamMode === value),
     onclick: () => { state.teamMode = value; save(); render(); } });
   const rows = state.names.map((name, i) => el('div', { className: 'row' },
+    state.names.length > 1 ? grip(name || `Bowler ${i + 1}`, i, () => rows, 0, null, to => {
+      for (const list of [state.names, state.sides]) list.splice(to, 0, ...list.splice(i, 1));
+      save(); render();
+    }) : null,
     el('input', {
       value: name, placeholder: `Bowler ${i + 1}`, maxLength: 16, autocomplete: 'off', autocapitalize: 'words',
       oninput: e => { state.names[i] = e.target.value; save(); }
@@ -614,7 +736,7 @@ function renderSetup() {
   ));
   $('main').replaceChildren(
     el('div', { className: 'card' },
-      el('p', { className: 'muted' }, 'Who’s bowling? Enter names in throwing order.'),
+      el('p', { className: 'muted' }, 'Who’s bowling? Drag ≡ to change the throwing order.'),
       ...rows,
       el('button', { className: 'wide', textContent: '+ Add bowler', disabled: state.names.length >= MAX_PLAYERS,
         onclick: () => {
@@ -654,9 +776,13 @@ function renderGame(follow) {
     const open = active || openCard === p;
     const totals = runningTotals(player), soFar = totalsSoFar(player);
     const last = frames.filter(balls => balls.length).pop();
+    const top = highestPlace(state.players, p), ahead = state.players[top - 1];
+    const why = ahead ? `${player.name} can’t go above ${ahead.name}, who is ` +
+      (progress(ahead) % 1 && Math.floor(progress(ahead)) === Math.floor(progress(player)) ? 'partway through a box.' : 'already on a later box.') : null;
     const note = out ? 'left early' : !open && last ? marks(last).join(' ') : '';
     return el('div', { className: 'card player' + (active ? ' active' : '') + (open ? ' open' : '') + (out ? ' out' : '') },
       el('div', { className: 'phead' },
+        state.players.length > 1 ? grip(player.name, p, () => cards, top, why, to => movePlayer(p, to)) : null,
         el('button', { className: 'pname', ariaExpanded: String(open), onclick: () => {
           if (active) return;
           openCard = open ? null : p;
@@ -743,6 +869,7 @@ function renderGame(follow) {
 }
 
 function render(follow) {
+  if (stopDrag) stopDrag(); // the list is about to be redrawn
   const playing = state.screen === 'game' && state.players.length > 0;
   $('undo').hidden = $('menu').hidden = !playing;
   $('undo').disabled = !state.history.length;
