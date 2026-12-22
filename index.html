@@ -55,15 +55,59 @@
     -webkit-user-select: text; user-select: text;
   }
   .wide { width: 100%; margin-top: 4px; }
+  #add { margin-bottom: 10px; }
   summary { font-weight: 600; cursor: pointer; }
+
+  .choices { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin: 6px 0; }
+  .choices button { padding: 4px; font-size: 15px; }
+  .choices button[aria-pressed=true] { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); font-weight: 600; }
+  .team0, .team1 { color: #fff; border-color: transparent; }
+  .team0 { background: #c0392b; }
+  .team1 { background: #2f6db5; }
+  .row .side { width: 64px; padding: 0; font-weight: 600; }
+
+  /* teams, results, night summary */
+  .chip { flex: none; width: 22px; height: 22px; border-radius: 6px; font-size: 13px; font-weight: 700; display: grid; place-items: center; }
+  .teams { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 6px; }
+  .teams div { border-radius: 10px; padding: 4px 12px; display: flex; flex-wrap: wrap; align-items: baseline; font-weight: 600; }
+  .teams small { width: 100%; font-weight: 400; text-align: right; line-height: 1.2; }
+  .teams strong { font-size: 18px; margin-left: auto; font-variant-numeric: tabular-nums; }
+  .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  table { width: 100%; border-collapse: collapse; margin: 6px 0; font-variant-numeric: tabular-nums; }
+  th { font-size: 12px; font-weight: 600; color: var(--muted); }
+  th, td { text-align: right; padding: 5px 0 5px 8px; border-bottom: 1px solid var(--line); }
+  th:first-child, td:first-child { text-align: left; padding-left: 0; overflow-wrap: anywhere; }
+
+  /* strike and spare celebration: sits on top but never takes a tap */
+  #party { position: fixed; inset: 0; z-index: 5; pointer-events: none; overflow: hidden; display: grid; place-items: center; }
+  #party > * { grid-area: 1 / 1; }
+  #party b {
+    background: var(--accent); color: #fff; font-size: 44px; font-weight: 900; letter-spacing: 2px;
+    padding: 6px 24px; border-radius: 16px; animation: pop 1.1s ease-out both;
+  }
+  #party i {
+    width: 13px; height: 52px; border-radius: 7px; border: 1px solid #0003;
+    background: linear-gradient(#f6eedb 22%, #b3402a 22% 28%, #f6eedb 28% 34%, #b3402a 34% 40%, #f6eedb 40%);
+    animation: fly 1.1s cubic-bezier(.15, .7, .4, 1) both;
+  }
+  @keyframes pop { 0% { transform: scale(.3) rotate(-8deg); opacity: 0; } 20% { transform: scale(1.12) rotate(-4deg); opacity: 1; } 35%, 75% { transform: scale(1) rotate(-4deg); opacity: 1; } 100% { transform: scale(1) rotate(-4deg); opacity: 0; } }
+  @keyframes fly { 0% { transform: none; opacity: 1; } 70% { opacity: 1; } 100% { transform: translate(var(--x), var(--y)) rotate(var(--r)); opacity: 0; } }
+  @keyframes fade { 0%, 100% { opacity: 0; } 15%, 80% { opacity: 1; } }
+  @media (prefers-reduced-motion: reduce) { #party i { display: none; } #party b { animation-name: fade; } }
 
   /* scoresheet */
   .player.active { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
-  .phead { display: flex; align-items: baseline; gap: 8px; margin-bottom: 8px; }
+  .player { padding: 0 12px; margin-bottom: 6px; }
+  .player.open { padding-bottom: 12px; }
+  .player.out { opacity: 0.6; }
+  .phead { display: flex; align-items: center; gap: 8px; }
   .pname {
-    flex: 1; min-width: 0; text-align: left; font-weight: 700; font-size: 17px; background: none;
-    border: 0; padding: 0; min-height: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; text-align: left;
+    background: none; border: 0; padding: 0;
   }
+  .pname strong { flex: 1; min-width: 0; font-size: 17px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .pname .muted { white-space: nowrap; }
+  .more { border: 0; background: none; padding: 0; width: 44px; margin-right: -12px; font-size: 20px; color: var(--muted); }
   .total { font-size: 24px; font-weight: 800; font-variant-numeric: tabular-nums; }
   .boxes { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; }
   .box {
@@ -71,6 +115,7 @@
     align-items: center; font-variant-numeric: tabular-nums; background: transparent;
   }
   .box.current { background: var(--hi); border-color: var(--accent); }
+  .box.skipped { opacity: 0.35; }
   .box .num { font-size: 10px; color: var(--muted); line-height: 1.2; }
   .box .marks { font-size: 14px; letter-spacing: 1px; min-height: 20px; white-space: nowrap; }
   .box .sum { font-size: 17px; font-weight: 700; min-height: 24px; }
@@ -92,6 +137,11 @@
   .shade { position: fixed; inset: 0; background: #0009; display: flex; align-items: center; justify-content: center; padding: 24px; z-index: 10; }
   .shade .card { width: 100%; max-width: 340px; margin: 0; }
   .shade button { width: 100%; margin-top: 8px; }
+  .shade.typing { align-items: flex-start; padding-top: calc(env(safe-area-inset-top) + 70px); } /* clear of the keyboard */
+  .shade .row { margin: 10px 0 0; }
+  .shade .row button { width: 64px; margin: 0; }
+  .shade img { width: 100%; max-height: 55vh; object-fit: contain; margin-top: 10px; -webkit-user-select: auto; user-select: auto; -webkit-touch-callout: default; }
+  .shade pre { white-space: pre-wrap; font: inherit; margin: 10px 0 0; -webkit-user-select: text; user-select: text; }
 </style>
 </head>
 <body>
@@ -104,6 +154,7 @@
 
 <main id="main"></main>
 <footer id="pad" hidden></footer>
+<div id="party" role="status"></div>
 <div class="shade" id="dialog" hidden><div class="card" role="dialog" aria-modal="true"></div></div>
 
 <script>
@@ -136,9 +187,10 @@ function marks(balls) {
 }
 
 // Score for one box, or null while it is unfinished or waiting on bonus balls.
-function boxScore(frames, f) {
+// With `final` (the bowler has left), whatever was thrown is all there will be, so it counts as is.
+function boxScore(frames, f, final) {
   const balls = frames[f];
-  if (!isComplete(balls, f)) return null;
+  if (!isComplete(balls, f)) return final ? sum(balls) : null;
   if (f === 9) return sum(balls);
   const need = balls[0] === 10 ? 2 : (balls.length === 2 && sum(balls) === 10 ? 1 : 0);
   if (!need) return sum(balls);
@@ -147,38 +199,90 @@ function boxScore(frames, f) {
     next.push(...frames[g]);
     if (!isComplete(frames[g], g)) break;
   }
-  return next.length < need ? null : 10 + sum(next.slice(0, need));
+  return next.length < need && !final ? null : 10 + sum(next.slice(0, need));
 }
 
-function runningTotals(frames) {
+// A player has `frames`, and may have `skip` (boxes missed by arriving late) and `out` (left early).
+function runningTotals({ frames, skip = 0, out = false }) {
   let total = 0, known = true;
   return frames.map((_, f) => {
-    const s = known ? boxScore(frames, f) : null;
+    if (f < skip) return 0;
+    const s = known ? boxScore(frames, f, out) : null;
     if (s === null) { known = false; return null; }
     return (total += s);
   });
 }
 
-function currentTotal(frames) {
-  const known = runningTotals(frames).filter(t => t !== null);
-  return known.length ? known[known.length - 1] : 0;
+// Every pin so far, including bonus balls already thrown.
+const totalsSoFar = player => runningTotals({ ...player, out: true });
+const currentTotal = player => totalsSoFar(player)[9];
+
+// True while a strike or spare is still waiting on bonus balls, so the total will grow.
+function isPending({ frames, out = false }) {
+  return !out && frames.some((balls, f) => isComplete(balls, f) && boxScore(frames, f) === null);
+}
+
+const countMarks = (player, mark) => player.frames.flatMap(marks).filter(m => m === mark).length;
+const isPartial = player => !!(player.skip || player.out);
+
+// Both teams' pins, plus the score that decides the winner. In 'average' mode a bowler who came late
+// or left early counts only for the boxes they bowled, so they don't drag their team down.
+function teamScores(players, mode) {
+  return [0, 1].map(team => {
+    const members = players.filter(p => p.team === team);
+    const pins = sum(members.map(currentTotal));
+    const boxes = sum(members.map(p => p.out ? p.frames.filter(b => b.length).length : 10 - (p.skip || 0)));
+    const average = boxes ? Math.round(pins * 1000 / boxes) / 100 : 0;
+    return { pins, score: mode === 'average' ? average : pins };
+  });
+}
+
+// One line per bowler across the night's games. Partial games are left out of the average.
+function nightSummary(games) {
+  const bowlers = new Map();
+  for (const game of games) {
+    const seen = {};
+    for (const r of game) {
+      const name = r.name.toLowerCase();
+      seen[name] = (seen[name] || 0) + 1; // two Sams in one game are two people
+      const key = name + ' #' + seen[name];
+      if (!bowlers.has(key)) bowlers.set(key, { name: r.name, games: 0, high: 0, full: [], strikes: 0, spares: 0 });
+      const b = bowlers.get(key);
+      b.games++;
+      b.high = Math.max(b.high, r.score);
+      if (!r.partial) b.full.push(r.score);
+      b.strikes += r.strikes || 0;
+      b.spares += r.spares || 0;
+    }
+  }
+  return [...bowlers.values()]
+    .map(({ full, ...b }) => ({ ...b, average: full.length ? Math.round(sum(full) * 10 / full.length) / 10 : null }))
+    .sort((a, b) => b.high - a.high);
+}
+
+// The next box this player has to bowl, or -1 if there is none.
+function nextBox({ frames, skip = 0, out = false }) {
+  return out ? -1 : frames.findIndex((balls, f) => f >= skip && !isComplete(balls, f));
 }
 
 function nextTurn(players, focus) {
   if (focus !== null && players[focus]) {
-    const f = players[focus].frames.findIndex((b, i) => !isComplete(b, i));
+    const f = nextBox(players[focus]);
     if (f !== -1) return { p: focus, f };
   }
-  for (let f = 0; f < 10; f++)
-    for (let p = 0; p < players.length; p++)
-      if (!isComplete(players[p].frames[f], f)) return { p, f };
-  return null;
+  let turn = null;
+  players.forEach((player, p) => {
+    const f = nextBox(player);
+    if (f !== -1 && (!turn || f < turn.f)) turn = { p, f };
+  });
+  return turn;
 }
 // ---- end scoring rules ----
 
 const KEY = 'candlepin-scores-v1';
+const TEAMS = ['Red', 'Blue'];
 const newFrames = () => Array.from({ length: 10 }, () => []);
-const fresh = () => ({ screen: 'setup', names: ['', ''], players: [], focus: null, history: [], past: [] });
+const fresh = () => ({ screen: 'setup', names: ['', ''], players: [], focus: null, history: [], past: [], teamMode: 'off', sides: [] });
 
 let state = fresh();
 try {
@@ -197,90 +301,315 @@ function el(tag, props = {}, ...kids) {
   return node;
 }
 
-function ask(message, choices) {
+function ask(message, choices, fields = []) {
   const shade = $('dialog'), card = shade.firstElementChild;
   const close = () => { shade.hidden = true; };
   card.replaceChildren(
     el('div', {}, message),
+    ...(fields.length ? [el('div', { className: 'row' }, ...fields)] : []),
     ...choices.map((c, i) => el('button', {
       className: i === 0 ? 'primary' : '', textContent: c.label,
       onclick: () => { close(); c.run(); }
     })),
-    el('button', { textContent: 'Cancel', onclick: close })
+    el('button', { textContent: choices.length ? 'Cancel' : 'OK', onclick: close })
   );
+  const input = card.querySelector('input');
+  shade.classList.toggle('typing', !!input);
   shade.hidden = false;
+  if (input) input.focus();
 }
 
-function remember() {
-  state.history.push(JSON.stringify({ frames: state.players.map(p => p.frames), focus: state.focus }));
+// A button showing Red or Blue that switches side when tapped.
+function sideButton(side, onchange) {
+  const button = el('button', { onclick: () => { side = 1 - side; show(); onchange(side); } });
+  const show = () => { button.className = `side team${side}`; button.textContent = TEAMS[side]; };
+  show();
+  return button;
+}
+
+let openCard = null; // a bowler whose full sheet is showing although it isn't their turn
+
+// Make a change to the game that Undo can take back.
+function change(fn) {
+  state.history.push(JSON.stringify({ players: state.players, focus: state.focus }));
+  openCard = null;
+  fn();
+  save(); render(true);
 }
 
 function roll(pins) {
   const t = nextTurn(state.players, state.focus);
   if (!t) return;
-  remember();
-  const balls = state.players[t.p].frames[t.f];
-  balls.push(pins);
-  if (isComplete(balls, t.f)) state.focus = null;
-  save(); render(true);
+  let mark;
+  change(() => {
+    const balls = state.players[t.p].frames[t.f];
+    balls.push(pins);
+    mark = marks(balls).pop();
+    if (isComplete(balls, t.f)) state.focus = null;
+  });
+  celebrate(mark === 'X' ? 'STRIKE!' : mark === '/' ? 'SPARE!' : null);
+}
+
+let partyTimer;
+function celebrate(word) {
+  clearTimeout(partyTimer);
+  const party = $('party');
+  if (!word) return party.replaceChildren();
+  const pins = Array.from({ length: word === 'STRIKE!' ? 10 : 5 }, (_, i, n = word === 'STRIKE!' ? 10 : 5) => {
+    const angle = (i + Math.random()) / n * 2 * Math.PI, pin = el('i');
+    pin.style.setProperty('--x', Math.cos(angle) * 210 + 'px');
+    pin.style.setProperty('--y', Math.sin(angle) * 300 + 'px');
+    pin.style.setProperty('--r', Math.random() * 1080 - 540 + 'deg');
+    return pin;
+  });
+  party.replaceChildren(...pins, el('b', {}, word));
+  partyTimer = setTimeout(() => party.replaceChildren(), 1150);
 }
 
 function undo() {
   const last = state.history.pop();
   if (!last) return;
   const snap = JSON.parse(last);
-  snap.frames.forEach((frames, i) => { state.players[i].frames = frames; });
+  if (snap.players) state.players = snap.players;
+  else snap.frames.forEach((frames, i) => { state.players[i].frames = frames; }); // saved by the first version
   state.focus = snap.focus;
+  openCard = null;
+  celebrate(null);
   save(); render(true);
 }
 
-function startGame(names) {
-  state.players = names.map(name => ({ name, frames: newFrames() }));
-  state.screen = 'game'; state.focus = null; state.history = [];
+// If someone is partway through a box, let them finish it before a bowler who is behind catches up.
+function finishCurrentBox() {
+  const t = nextTurn(state.players, state.focus);
+  if (t && state.players[t.p].frames[t.f].length) state.focus = t.p;
+}
+
+function addBowler() {
+  const box = nextTurn(state.players, null).f;
+  const input = el('input', { placeholder: 'Name', maxLength: 16, autocomplete: 'off', autocapitalize: 'words' });
+  const reds = state.players.filter(p => p.team === 0).length;
+  let team = reds > state.players.length / 2 ? 1 : 0; // offer the smaller side
+  const add = skip => change(() => {
+    finishCurrentBox();
+    state.players.push({ name: input.value.trim() || `Bowler ${state.players.length + 1}`, frames: newFrames(), skip, team });
+  });
+  ask(box ? `Add a bowler. The game is on box ${box + 1}.` : 'Add a bowler', box ? [
+    { label: 'Catch up from box 1', run: () => add(0) },
+    { label: `Start at box ${box + 1} (missed boxes score 0)`, run: () => add(box) }
+  ] : [{ label: 'Add', run: () => add(0) }], state.teamMode === 'off' ? [input] : [input, sideButton(team, side => { team = side; })]);
+}
+
+function bowlerMenu(p) {
+  const player = state.players[p], turn = nextTurn(state.players, state.focus);
+  const choices = [];
+  if (player.out) {
+    choices.push({ label: 'Back in the game', run: () => change(() => { finishCurrentBox(); player.out = false; }) });
+  } else if (nextBox(player) !== -1) {
+    if (turn.p !== p) choices.push({ label: 'Bowl now', run: () => change(() => { state.focus = p; }) });
+    choices.push({ label: 'Leaving early, keep score', run: () => change(() => {
+      player.out = true;
+      if (state.focus === p) state.focus = null;
+    }) });
+  }
+  if (state.teamMode !== 'off') choices.push({ label: `Move to ${TEAMS[1 - player.team]}`, run: () => change(() => {
+    player.team = 1 - player.team;
+  }) });
+  if (state.players.length > 1) choices.push({ label: 'Remove and erase score', run: () => change(() => {
+    state.players.splice(p, 1);
+    if (state.focus === p) state.focus = null;
+    else if (state.focus > p) state.focus--;
+  }) });
+  ask(player.name, choices);
+}
+
+const teamsReady = list => state.teamMode === 'off' || TEAMS.every((_, t) => list.some(b => b.team === t));
+const needBothTeams = () => ask('Each team needs at least one bowler. Tap Red or Blue next to a name to switch sides.', []);
+
+function startGame(list) {
+  state.players = list.map(({ name, team }) => ({ name, team, frames: newFrames() }));
+  state.screen = 'game'; state.focus = null; state.history = []; openCard = null;
+  celebrate(null);
   save(); render(true);
 }
+
+const isFinished = () => state.players.length > 0 && !nextTurn(state.players, null);
+
+const record = () => state.players.map(p => ({
+  name: p.name, score: currentTotal(p), partial: isPartial(p),
+  strikes: countMarks(p, 'X'), spares: countMarks(p, '/')
+}));
 
 // Keep the finished game's totals before the sheet is cleared.
 function archive() {
-  if (state.players.length && !nextTurn(state.players, null))
-    state.past.push(state.players.map(p => ({ name: p.name, score: currentTotal(p.frames) })));
+  if (isFinished()) state.past.push(record());
 }
 
 function newGameMenu() {
-  const done = !nextTurn(state.players, null);
-  ask(done ? 'Start another game?' : 'This game isn’t finished. Starting over will erase it.', [
-    { label: 'New game, same bowlers', run: () => { archive(); startGame(state.players.map(p => p.name)); } },
-    { label: 'Change bowlers', run: () => {
-        archive();
-        state.names = state.players.map(p => p.name);
-        state.screen = 'setup'; state.players = []; state.history = []; state.focus = null;
-        save(); render();
-      } }
+  const staying = state.players.filter(p => !p.out);
+  const list = (staying.length ? staying : state.players).map(({ name, team }) => ({ name, team }));
+  const setup = () => {
+    archive();
+    state.names = list.map(b => b.name);
+    state.sides = list.map(b => b.team);
+    state.screen = 'setup'; state.players = []; state.history = []; state.focus = null;
+    celebrate(null);
+    save(); render();
+  };
+  ask(isFinished() ? 'Start another game?' : 'This game isn’t finished. Starting over will erase it.', [
+    { label: 'New game, same bowlers', run: () => {
+        if (!teamsReady(list)) { setup(); needBothTeams(); return; }
+        archive(); startGame(list);
+      } },
+    { label: 'Change bowlers or teams', run: setup }
   ]);
 }
 
-function pastGames() {
-  if (!state.past.length) return null;
-  return el('div', { className: 'card' },
-    el('strong', {}, 'Earlier games'),
+// Best score first. Equal scores share a place.
+function ranking() {
+  const ranked = state.players.map(p => ({
+    name: p.name, score: currentTotal(p),
+    note: (p.skip ? ` (started at box ${p.skip + 1})` : '') + (p.out ? ' (left early)' : '')
+  })).sort((a, b) => b.score - a.score);
+  ranked.forEach(r => { r.place = ranked.findIndex(o => o.score === r.score) + 1; });
+  return ranked;
+}
+
+function headline() {
+  const winners = ranking().filter(r => r.place === 1).map(r => r.name);
+  if (state.teamMode !== 'off') return `Top score: ${winners.join(' and ')}`;
+  return winners.length > 1 ? `Tie: ${winners.join(' and ')}` : `${winners[0]} wins!`;
+}
+
+function teamHeadline() {
+  if (state.teamMode === 'off') return null;
+  const scores = teamScores(state.players, state.teamMode).map(t => t.score);
+  const unit = state.teamMode === 'average' ? ' avg' : '';
+  if (scores[0] === scores[1]) return `Teams tie at ${scores[0]}${unit}`;
+  const w = scores[0] > scores[1] ? 0 : 1;
+  return `Team ${TEAMS[w]} wins: ${scores[w]}${unit} to ${scores[1 - w]}`;
+}
+
+const gameNumber = () => state.past.length + 1;
+
+function resultsText() {
+  return [`🎳 Candlepin: game ${gameNumber()}`, '',
+    ...ranking().map(r => `${r.place}. ${r.name} ${r.score}${r.note}`),
+    ...(teamHeadline() ? ['', teamHeadline()] : [])].join('\n');
+}
+
+const tonight = () => nightSummary([...state.past, ...(isFinished() ? [record()] : [])]);
+
+function nightText() {
+  const n = state.past.length + (isFinished() ? 1 : 0);
+  const plural = (count, word) => `${count} ${word}${count === 1 ? '' : 's'}`;
+  return [`🎳 Candlepin night: ${plural(n, 'game')}`, '',
+    ...tonight().map(b => `${b.name}: high ${b.high}, ${b.average === null ? '' : `avg ${b.average}, `}` +
+      `${plural(b.strikes, 'strike')}, ${plural(b.spares, 'spare')}`)].join('\n');
+}
+
+// Open the phone's share sheet. Where there isn't one, show the content so it can be copied or saved.
+async function share(data, fallback) {
+  if (navigator.share && (!data.files || (navigator.canShare && navigator.canShare(data)))) {
+    try { await navigator.share(data); return; }
+    catch (e) { if (e.name === 'AbortError') return; } // closed without sharing
+  }
+  fallback();
+}
+
+function shareText(text) {
+  share({ text }, () => {
+    ask('Copy this into your chat:', []);
+    $('dialog').firstElementChild.firstElementChild.after(el('pre', {}, text));
+  });
+}
+
+function drawScoresheet() {
+  const W = 1080, PAD = 40, ROW = 150, NAME = 250, TOTAL = 120;
+  const team = teamHeadline(), top = team ? 210 : 160;
+  const canvas = el('canvas', { width: W, height: top + state.players.length * ROW + PAD });
+  const c = canvas.getContext('2d');
+  const text = (str, x, y, size, { bold = false, color = '#1f241f', align = 'left', max } = {}) => {
+    c.font = `${bold ? '700' : '400'} ${size}px -apple-system, "Helvetica Neue", Arial, sans-serif`;
+    c.fillStyle = color; c.textAlign = align; c.fillText(str, x, y, max);
+  };
+  c.fillStyle = '#f4efe4'; c.fillRect(0, 0, W, canvas.height);
+  c.fillStyle = '#14352c'; c.fillRect(0, 0, W, top - 30);
+  const date = new Date().toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
+  text(`Candlepin: game ${gameNumber()}`, PAD, 60, 40, { bold: true, color: '#fff' });
+  text(date, W - PAD, 60, 30, { color: '#cfd8d2', align: 'right' });
+  text(headline(), PAD, 108, 32, { color: '#fff', max: W - 2 * PAD });
+  if (team) text(team, PAD, 154, 32, { color: '#fff', max: W - 2 * PAD });
+
+  const boxW = (W - 2 * PAD - NAME - TOTAL) / 10;
+  state.players.forEach((p, i) => {
+    const y = top + i * ROW, totals = totalsSoFar(p), mid = y + 72;
+    let x = PAD;
+    if (team) {
+      c.fillStyle = p.team ? '#2f6db5' : '#c0392b'; c.fillRect(PAD, y, 10, ROW - 20);
+      x += 24;
+    }
+    text(p.name, x, mid, 32, { bold: true, max: PAD + NAME - 12 - x });
+    const note = p.out ? 'left early' : p.skip ? `from box ${p.skip + 1}` : '';
+    if (note) text(note, x, mid + 32, 22, { color: '#6b6f66' });
+    p.frames.forEach((balls, f) => {
+      const bx = PAD + NAME + f * boxW, cx = bx + boxW / 2;
+      c.fillStyle = '#fffdf8'; c.fillRect(bx, y, boxW, ROW - 20);
+      c.strokeStyle = '#b9b09a'; c.lineWidth = 2; c.strokeRect(bx, y, boxW, ROW - 20);
+      text(String(f + 1), cx, y + 24, 18, { color: '#6b6f66', align: 'center' });
+      if (!balls.length) return;
+      text(marks(balls).join(' '), cx, y + 62, 24, { align: 'center', max: boxW - 6 });
+      text(String(totals[f]), cx, y + 108, 30, { bold: true, align: 'center', max: boxW - 6 });
+    });
+    text(String(currentTotal(p)), W - PAD, mid + 14, 50, { bold: true, align: 'right' });
+  });
+  return canvas;
+}
+
+// Built without waiting on anything: Safari only opens the share sheet straight after a tap.
+function sharePicture() {
+  const url = drawScoresheet().toDataURL('image/png');
+  const bytes = Uint8Array.from(atob(url.split(',')[1]), ch => ch.charCodeAt(0));
+  share({ files: [new File([bytes], `candlepin-game-${gameNumber()}.png`, { type: 'image/png' })] }, () => {
+    ask('Touch and hold the picture to save or copy it.', []);
+    $('dialog').firstElementChild.firstElementChild.after(el('img', { src: url, alt: 'Scoresheet' }));
+  });
+}
+
+function nightCard() {
+  const bowlers = tonight();
+  if (!bowlers.length) return null;
+  const cells = (tag, values) => el('tr', {}, ...values.map(v => el(tag, {}, String(v))));
+  const oldGames = state.past.some(g => g.some(r => r.strikes === undefined));
+  return el('div', { className: 'card', id: 'night' },
+    el('strong', {}, 'Tonight'),
+    el('table', {},
+      el('thead', {}, cells('th', ['Bowler', 'Games', 'High', 'Avg', 'Strikes', 'Spares'])),
+      el('tbody', {}, ...bowlers.map(b => cells('td', [b.name, b.games, b.high, b.average ?? '–', b.strikes, b.spares])))),
+    oldGames ? el('p', { className: 'muted' }, 'Strikes and spares weren’t saved for games before this update.') : null,
     ...state.past.map((g, i) => el('div', { className: 'muted' },
       `Game ${i + 1}: ` + g.map(r => `${r.name} ${r.score}`).join(', '))),
-    el('button', { className: 'wide', textContent: 'Clear earlier games', onclick: () =>
-      ask('Erase the earlier game scores?', [{ label: 'Erase', run: () => { state.past = []; save(); render(); } }]) })
+    el('button', { className: 'wide', textContent: 'Share night summary', onclick: () => shareText(nightText()) }),
+    state.past.length ? el('button', { className: 'wide', textContent: 'Start a new night', onclick: () =>
+      ask('Erase the earlier games and start a new summary?', [{ label: 'Erase', run: () => { state.past = []; save(); render(); } }]) }) : null
   );
 }
 
 let offlineReady = false;
 
 function renderSetup() {
+  const teams = state.teamMode !== 'off';
+  state.sides = state.names.map((_, i) => state.sides[i] ?? i % 2);
+  const mode = (value, label) => el('button', { textContent: label, ariaPressed: String(state.teamMode === value),
+    onclick: () => { state.teamMode = value; save(); render(); } });
   const rows = state.names.map((name, i) => el('div', { className: 'row' },
     el('input', {
       value: name, placeholder: `Bowler ${i + 1}`, maxLength: 16, autocomplete: 'off', autocapitalize: 'words',
       oninput: e => { state.names[i] = e.target.value; save(); }
     }),
+    teams ? sideButton(state.sides[i], side => { state.sides[i] = side; save(); }) : null,
     state.names.length > 1
       ? el('button', { textContent: '✕', ariaLabel: `Remove bowler ${i + 1}`,
-          onclick: () => { state.names.splice(i, 1); save(); render(); } })
+          onclick: () => { state.names.splice(i, 1); state.sides.splice(i, 1); save(); render(); } })
       : null
   ));
   $('main').replaceChildren(
@@ -293,8 +622,15 @@ function renderSetup() {
           const inputs = $('main').querySelectorAll('input');
           inputs[inputs.length - 1].focus();
         } }),
-      el('button', { className: 'wide primary', textContent: 'Start game',
-        onclick: () => startGame(state.names.map((n, i) => n.trim() || `Bowler ${i + 1}`)) })
+      el('div', { className: 'choices', role: 'group', ariaLabel: 'Teams' },
+        mode('off', 'No teams'), mode('average', 'Teams by average'), mode('total', 'Teams by total')),
+      teams ? el('p', { className: 'muted' }, state.teamMode === 'average'
+        ? 'Highest average per bowler wins. Fair when teams are uneven.'
+        : 'Most pins wins. Best when teams are the same size.') : null,
+      el('button', { className: 'wide primary', textContent: 'Start game', onclick: () => {
+        const list = state.names.map((n, i) => ({ name: n.trim() || `Bowler ${i + 1}`, team: state.sides[i] }));
+        if (teamsReady(list)) startGame(list); else needBothTeams();
+      } })
     ),
     el('details', { className: 'card' },
       el('summary', {}, 'How candlepin scoring works'),
@@ -304,7 +640,7 @@ function renderSetup() {
       el('p', {}, 'All 10 using three balls: just 10.'),
       el('p', {}, 'A strike or spare in box 10 earns extra balls, for three in total.')
     ),
-    ...[pastGames()].filter(Boolean),
+    ...[nightCard()].filter(Boolean),
     el('p', { className: 'muted', id: 'offline' },
       offlineReady ? '✓ Saved for offline use' : 'Not yet saved for offline use')
   );
@@ -313,50 +649,69 @@ function renderSetup() {
 function renderGame(follow) {
   const turn = nextTurn(state.players, state.focus);
   const cards = state.players.map((player, p) => {
-    const totals = runningTotals(player.frames);
-    const active = turn && turn.p === p;
-    return el('div', { className: 'card player' + (active ? ' active' : '') },
+    const { frames, skip = 0, out = false } = player;
+    const active = !!turn && turn.p === p;
+    const open = active || openCard === p;
+    const totals = runningTotals(player), soFar = totalsSoFar(player);
+    const last = frames.filter(balls => balls.length).pop();
+    const note = out ? 'left early' : !open && last ? marks(last).join(' ') : '';
+    return el('div', { className: 'card player' + (active ? ' active' : '') + (open ? ' open' : '') + (out ? ' out' : '') },
       el('div', { className: 'phead' },
-        el('button', { className: 'pname', textContent: player.name, onclick: () => {
-          if (active || player.frames.every((b, f) => isComplete(b, f))) return;
-          ask(`Score ${player.name}’s turn now?`, [{ label: 'Yes', run: () => {
-            state.focus = p; save(); render(true);
-          } }]);
-        } }),
-        el('div', { className: 'total' }, String(currentTotal(player.frames)))
+        el('button', { className: 'pname', ariaExpanded: String(open), onclick: () => {
+          if (active) return;
+          openCard = open ? null : p;
+          render(true);
+        } },
+          state.teamMode === 'off' ? null
+            : el('span', { className: `chip team${player.team}`, ariaLabel: `Team ${TEAMS[player.team]}` }, TEAMS[player.team][0]),
+          el('strong', {}, player.name),
+          el('span', { className: 'muted' }, note),
+          el('span', { className: 'total' }, currentTotal(player) + (isPending(player) ? '+' : ''))),
+        open && (state.players.length > 1 || out || nextBox(player) !== -1)
+          ? el('button', { className: 'more', textContent: '⋯', ariaLabel: `Options for ${player.name}`, onclick: () => bowlerMenu(p) })
+          : null
       ),
-      el('div', { className: 'boxes' }, ...player.frames.map((balls, f) =>
+      !open ? null : el('div', { className: 'boxes' }, ...frames.map((balls, f) =>
         el('button', {
-          className: 'box' + (active && turn.f === f ? ' current' : ''),
+          className: 'box' + (active && turn.f === f ? ' current' : '') + (f < skip ? ' skipped' : ''),
           onclick: () => {
             if (!balls.length) return;
-            ask(`Re-enter box ${f + 1} for ${player.name}?`, [{ label: 'Clear and re-enter', run: () => {
-              remember(); player.frames[f] = []; state.focus = p; save(); render(true);
-            } }]);
+            if (out) return bowlerMenu(p); // they have to be back in before a box can be re-entered
+            ask(`Re-enter box ${f + 1} for ${player.name}?`, [{ label: 'Clear and re-enter',
+              run: () => change(() => { frames[f] = []; state.focus = p; }) }]);
           }
         },
           el('span', { className: 'num' }, String(f + 1)),
           el('span', { className: 'marks' }, marks(balls).join(' ')),
-          // "…" means the box is finished but still waiting on bonus balls.
-          el('span', { className: 'sum' }, totals[f] !== null ? String(totals[f]) : isComplete(balls, f) ? '…' : '')
+          // "+" means bonus balls are still to come, so the number will grow.
+          el('span', { className: 'sum' }, !balls.length ? '' : totals[f] !== null ? String(totals[f]) : isComplete(balls, f) ? soFar[f] + '+' : '')
         )))
     );
   });
 
   let results = null;
   if (!turn) {
-    const ranked = state.players.map(p => ({ name: p.name, score: currentTotal(p.frames) }))
-      .sort((a, b) => b.score - a.score);
-    const winners = ranked.filter(r => r.score === ranked[0].score).map(r => r.name);
+    const team = teamHeadline();
     results = el('div', { className: 'card', id: 'results' },
-      el('strong', {}, winners.length > 1 ? `Tie: ${winners.join(' and ')}` : `${winners[0]} wins!`),
-      el('ol', { className: 'results' }, ...ranked.map(r => el('li', {}, `${r.name}: ${r.score}`))),
+      team ? el('div', {}, el('strong', {}, team)) : null,
+      el('strong', {}, headline()),
+      el('ol', { className: 'results' }, ...ranking().map(r => el('li', { value: r.place }, `${r.name}: ${r.score}${r.note}`))),
+      el('div', { className: 'pair' },
+        el('button', { textContent: 'Share text', onclick: () => shareText(resultsText()) }),
+        el('button', { textContent: 'Share picture', onclick: sharePicture })),
       el('button', { className: 'wide primary', textContent: 'New game', onclick: newGameMenu })
     );
   }
 
   const main = $('main'), scroll = main.scrollTop;
-  main.replaceChildren(...[results, ...cards, pastGames()].filter(Boolean));
+  const add = turn && state.players.length < MAX_PLAYERS
+    ? el('button', { className: 'wide', id: 'add', textContent: '+ Add bowler', onclick: addBowler }) : null;
+  const teams = state.teamMode === 'off' ? null : el('div', { className: 'teams' },
+    ...teamScores(state.players, state.teamMode).map((t, i) => el('div', { className: `team${i}` },
+      TEAMS[i],
+      el('strong', {}, `${t.score}${state.teamMode === 'average' ? ' avg' : ''}`),
+      state.teamMode === 'average' ? el('small', {}, `${t.pins} pins`) : null)));
+  main.replaceChildren(...[results, teams, ...cards, add, nightCard()].filter(Boolean));
   main.scrollTop = scroll;
 
   const pad = $('pad');
@@ -380,7 +735,7 @@ function renderGame(follow) {
 
   if (follow) {
     // Bring the current bowler (or the results) into view above the keypad.
-    const target = turn ? cards[turn.p] : results;
+    const target = openCard !== null ? cards[openCard] : turn ? cards[turn.p] : results;
     const top = target.offsetTop - main.offsetTop;
     if (top < main.scrollTop || top + target.offsetHeight > main.scrollTop + main.clientHeight)
       main.scrollTop = top - 12;
