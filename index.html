@@ -1,0 +1,419 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Candlepin Scores</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Candlepin">
+<meta name="theme-color" content="#14352c">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="manifest" href="manifest.webmanifest">
+<style>
+  :root {
+    --bg: #f4efe4; --card: #fffdf8; --ink: #1f241f; --muted: #6b6f66;
+    --line: #d8d0bd; --brand: #14352c; --accent: #b3402a; --hi: #fdecc8;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #101714; --card: #19231f; --ink: #f0ece0; --muted: #a2a99e;
+      --line: #33423b; --brand: #0c231d; --accent: #e06a50; --hi: #4a3b17;
+    }
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  [hidden] { display: none !important; }
+  html, body { margin: 0; height: 100%; }
+  body {
+    font: 16px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    background: var(--bg); color: var(--ink);
+    display: flex; flex-direction: column; height: 100dvh;
+    -webkit-user-select: none; user-select: none;
+  }
+  header {
+    background: var(--brand); color: #fff; display: flex; align-items: center; gap: 8px;
+    padding: calc(env(safe-area-inset-top) + 10px) 14px 10px;
+  }
+  header h1 { font-size: 18px; margin: 0; flex: 1; }
+  button {
+    font: inherit; color: var(--ink); background: var(--card); border: 1px solid var(--line);
+    border-radius: 10px; min-height: 44px; padding: 8px 14px; touch-action: manipulation; cursor: pointer;
+  }
+  button:active { filter: brightness(0.9); }
+  button:disabled { opacity: 0.4; }
+  header button { background: transparent; color: #fff; border-color: #ffffff55; }
+  .primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+  main { flex: 1; overflow-y: auto; padding: 12px; -webkit-overflow-scrolling: touch; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 12px; margin-bottom: 10px; }
+  .muted { color: var(--muted); font-size: 14px; }
+
+  /* setup */
+  .row { display: flex; gap: 8px; margin-bottom: 8px; }
+  .row input {
+    flex: 1; min-width: 0; font: inherit; font-size: 17px; padding: 10px 12px; border-radius: 10px;
+    border: 1px solid var(--line); background: var(--bg); color: var(--ink);
+    -webkit-user-select: text; user-select: text;
+  }
+  .wide { width: 100%; margin-top: 4px; }
+  summary { font-weight: 600; cursor: pointer; }
+
+  /* scoresheet */
+  .player.active { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+  .phead { display: flex; align-items: baseline; gap: 8px; margin-bottom: 8px; }
+  .pname {
+    flex: 1; min-width: 0; text-align: left; font-weight: 700; font-size: 17px; background: none;
+    border: 0; padding: 0; min-height: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  .total { font-size: 24px; font-weight: 800; font-variant-numeric: tabular-nums; }
+  .boxes { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; }
+  .box {
+    min-height: 0; padding: 2px; border-radius: 6px; display: flex; flex-direction: column;
+    align-items: center; font-variant-numeric: tabular-nums; background: transparent;
+  }
+  .box.current { background: var(--hi); border-color: var(--accent); }
+  .box .num { font-size: 10px; color: var(--muted); line-height: 1.2; }
+  .box .marks { font-size: 14px; letter-spacing: 1px; min-height: 20px; white-space: nowrap; }
+  .box .sum { font-size: 17px; font-weight: 700; min-height: 24px; }
+
+  /* keypad */
+  footer {
+    background: var(--card); border-top: 1px solid var(--line);
+    padding: 8px 12px calc(env(safe-area-inset-bottom) + 10px);
+  }
+  .turn { display: flex; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+  .turn strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .turn span { white-space: nowrap; color: var(--muted); }
+  .keys { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; }
+  .keys button { padding: 0; height: 56px; font-size: 22px; font-weight: 700; line-height: 1.1; }
+  .keys small { display: block; font-size: 10px; font-weight: 600; text-transform: uppercase; }
+  ol.results { padding-left: 22px; margin: 6px 0 10px; }
+
+  /* dialog */
+  .shade { position: fixed; inset: 0; background: #0009; display: flex; align-items: center; justify-content: center; padding: 24px; z-index: 10; }
+  .shade .card { width: 100%; max-width: 340px; margin: 0; }
+  .shade button { width: 100%; margin-top: 8px; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Candlepin Scores</h1>
+  <button id="undo" hidden>Undo</button>
+  <button id="menu" hidden>New game</button>
+</header>
+
+<main id="main"></main>
+<footer id="pad" hidden></footer>
+<div class="shade" id="dialog" hidden><div class="card" role="dialog" aria-modal="true"></div></div>
+
+<script>
+// ---- scoring rules (pure functions) ----
+const MAX_PLAYERS = 12;
+const sum = a => a.reduce((t, n) => t + n, 0);
+
+// A box is finished after all ten pins fall (boxes 1-9) or three balls. The 10th always gets three.
+function isComplete(balls, f) {
+  return balls.length === 3 || (f < 9 && sum(balls) === 10);
+}
+
+// Pins still standing, and how many balls have been thrown at this rack.
+function rack(balls) {
+  let standing = 10, thrown = 0;
+  for (const b of balls) {
+    standing -= b; thrown++;
+    if (standing === 0) { standing = 10; thrown = 0; }
+  }
+  return { standing, thrown };
+}
+
+function marks(balls) {
+  return balls.map((b, i) => {
+    const r = rack(balls.slice(0, i));
+    if (b === r.standing && r.thrown === 0) return 'X';
+    if (b === r.standing && r.thrown === 1) return '/';
+    return b === 0 ? '–' : String(b);
+  });
+}
+
+// Score for one box, or null while it is unfinished or waiting on bonus balls.
+function boxScore(frames, f) {
+  const balls = frames[f];
+  if (!isComplete(balls, f)) return null;
+  if (f === 9) return sum(balls);
+  const need = balls[0] === 10 ? 2 : (balls.length === 2 && sum(balls) === 10 ? 1 : 0);
+  if (!need) return sum(balls);
+  const next = [];
+  for (let g = f + 1; g < 10 && next.length < need; g++) {
+    next.push(...frames[g]);
+    if (!isComplete(frames[g], g)) break;
+  }
+  return next.length < need ? null : 10 + sum(next.slice(0, need));
+}
+
+function runningTotals(frames) {
+  let total = 0, known = true;
+  return frames.map((_, f) => {
+    const s = known ? boxScore(frames, f) : null;
+    if (s === null) { known = false; return null; }
+    return (total += s);
+  });
+}
+
+function currentTotal(frames) {
+  const known = runningTotals(frames).filter(t => t !== null);
+  return known.length ? known[known.length - 1] : 0;
+}
+
+function nextTurn(players, focus) {
+  if (focus !== null && players[focus]) {
+    const f = players[focus].frames.findIndex((b, i) => !isComplete(b, i));
+    if (f !== -1) return { p: focus, f };
+  }
+  for (let f = 0; f < 10; f++)
+    for (let p = 0; p < players.length; p++)
+      if (!isComplete(players[p].frames[f], f)) return { p, f };
+  return null;
+}
+// ---- end scoring rules ----
+
+const KEY = 'candlepin-scores-v1';
+const newFrames = () => Array.from({ length: 10 }, () => []);
+const fresh = () => ({ screen: 'setup', names: ['', ''], players: [], focus: null, history: [], past: [] });
+
+let state = fresh();
+try {
+  const saved = JSON.parse(localStorage.getItem(KEY));
+  if (saved && Array.isArray(saved.players)) state = Object.assign(fresh(), saved);
+} catch (e) { /* unreadable save: start clean */ }
+
+function save() {
+  try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) { /* private browsing */ }
+}
+
+const $ = id => document.getElementById(id);
+function el(tag, props = {}, ...kids) {
+  const node = Object.assign(document.createElement(tag), props);
+  node.append(...kids.filter(k => k !== null && k !== undefined));
+  return node;
+}
+
+function ask(message, choices) {
+  const shade = $('dialog'), card = shade.firstElementChild;
+  const close = () => { shade.hidden = true; };
+  card.replaceChildren(
+    el('div', {}, message),
+    ...choices.map((c, i) => el('button', {
+      className: i === 0 ? 'primary' : '', textContent: c.label,
+      onclick: () => { close(); c.run(); }
+    })),
+    el('button', { textContent: 'Cancel', onclick: close })
+  );
+  shade.hidden = false;
+}
+
+function remember() {
+  state.history.push(JSON.stringify({ frames: state.players.map(p => p.frames), focus: state.focus }));
+}
+
+function roll(pins) {
+  const t = nextTurn(state.players, state.focus);
+  if (!t) return;
+  remember();
+  const balls = state.players[t.p].frames[t.f];
+  balls.push(pins);
+  if (isComplete(balls, t.f)) state.focus = null;
+  save(); render(true);
+}
+
+function undo() {
+  const last = state.history.pop();
+  if (!last) return;
+  const snap = JSON.parse(last);
+  snap.frames.forEach((frames, i) => { state.players[i].frames = frames; });
+  state.focus = snap.focus;
+  save(); render(true);
+}
+
+function startGame(names) {
+  state.players = names.map(name => ({ name, frames: newFrames() }));
+  state.screen = 'game'; state.focus = null; state.history = [];
+  save(); render(true);
+}
+
+// Keep the finished game's totals before the sheet is cleared.
+function archive() {
+  if (state.players.length && !nextTurn(state.players, null))
+    state.past.push(state.players.map(p => ({ name: p.name, score: currentTotal(p.frames) })));
+}
+
+function newGameMenu() {
+  const done = !nextTurn(state.players, null);
+  ask(done ? 'Start another game?' : 'This game isn’t finished. Starting over will erase it.', [
+    { label: 'New game, same bowlers', run: () => { archive(); startGame(state.players.map(p => p.name)); } },
+    { label: 'Change bowlers', run: () => {
+        archive();
+        state.names = state.players.map(p => p.name);
+        state.screen = 'setup'; state.players = []; state.history = []; state.focus = null;
+        save(); render();
+      } }
+  ]);
+}
+
+function pastGames() {
+  if (!state.past.length) return null;
+  return el('div', { className: 'card' },
+    el('strong', {}, 'Earlier games'),
+    ...state.past.map((g, i) => el('div', { className: 'muted' },
+      `Game ${i + 1}: ` + g.map(r => `${r.name} ${r.score}`).join(', '))),
+    el('button', { className: 'wide', textContent: 'Clear earlier games', onclick: () =>
+      ask('Erase the earlier game scores?', [{ label: 'Erase', run: () => { state.past = []; save(); render(); } }]) })
+  );
+}
+
+let offlineReady = false;
+
+function renderSetup() {
+  const rows = state.names.map((name, i) => el('div', { className: 'row' },
+    el('input', {
+      value: name, placeholder: `Bowler ${i + 1}`, maxLength: 16, autocomplete: 'off', autocapitalize: 'words',
+      oninput: e => { state.names[i] = e.target.value; save(); }
+    }),
+    state.names.length > 1
+      ? el('button', { textContent: '✕', ariaLabel: `Remove bowler ${i + 1}`,
+          onclick: () => { state.names.splice(i, 1); save(); render(); } })
+      : null
+  ));
+  $('main').replaceChildren(
+    el('div', { className: 'card' },
+      el('p', { className: 'muted' }, 'Who’s bowling? Enter names in throwing order.'),
+      ...rows,
+      el('button', { className: 'wide', textContent: '+ Add bowler', disabled: state.names.length >= MAX_PLAYERS,
+        onclick: () => {
+          state.names.push(''); save(); render();
+          const inputs = $('main').querySelectorAll('input');
+          inputs[inputs.length - 1].focus();
+        } }),
+      el('button', { className: 'wide primary', textContent: 'Start game',
+        onclick: () => startGame(state.names.map((n, i) => n.trim() || `Bowler ${i + 1}`)) })
+    ),
+    el('details', { className: 'card' },
+      el('summary', {}, 'How candlepin scoring works'),
+      el('p', {}, 'Each box is up to three balls. Fallen pins (wood) stay on the lane. A foul counts as 0.'),
+      el('p', {}, 'Strike (all 10 on ball one): 10 plus your next two balls.'),
+      el('p', {}, 'Spare (all 10 in two balls): 10 plus your next ball.'),
+      el('p', {}, 'All 10 using three balls: just 10.'),
+      el('p', {}, 'A strike or spare in box 10 earns extra balls, for three in total.')
+    ),
+    ...[pastGames()].filter(Boolean),
+    el('p', { className: 'muted', id: 'offline' },
+      offlineReady ? '✓ Saved for offline use' : 'Not yet saved for offline use')
+  );
+}
+
+function renderGame(follow) {
+  const turn = nextTurn(state.players, state.focus);
+  const cards = state.players.map((player, p) => {
+    const totals = runningTotals(player.frames);
+    const active = turn && turn.p === p;
+    return el('div', { className: 'card player' + (active ? ' active' : '') },
+      el('div', { className: 'phead' },
+        el('button', { className: 'pname', textContent: player.name, onclick: () => {
+          if (active || player.frames.every((b, f) => isComplete(b, f))) return;
+          ask(`Score ${player.name}’s turn now?`, [{ label: 'Yes', run: () => {
+            state.focus = p; save(); render(true);
+          } }]);
+        } }),
+        el('div', { className: 'total' }, String(currentTotal(player.frames)))
+      ),
+      el('div', { className: 'boxes' }, ...player.frames.map((balls, f) =>
+        el('button', {
+          className: 'box' + (active && turn.f === f ? ' current' : ''),
+          onclick: () => {
+            if (!balls.length) return;
+            ask(`Re-enter box ${f + 1} for ${player.name}?`, [{ label: 'Clear and re-enter', run: () => {
+              remember(); player.frames[f] = []; state.focus = p; save(); render(true);
+            } }]);
+          }
+        },
+          el('span', { className: 'num' }, String(f + 1)),
+          el('span', { className: 'marks' }, marks(balls).join(' ')),
+          // "…" means the box is finished but still waiting on bonus balls.
+          el('span', { className: 'sum' }, totals[f] !== null ? String(totals[f]) : isComplete(balls, f) ? '…' : '')
+        )))
+    );
+  });
+
+  let results = null;
+  if (!turn) {
+    const ranked = state.players.map(p => ({ name: p.name, score: currentTotal(p.frames) }))
+      .sort((a, b) => b.score - a.score);
+    const winners = ranked.filter(r => r.score === ranked[0].score).map(r => r.name);
+    results = el('div', { className: 'card', id: 'results' },
+      el('strong', {}, winners.length > 1 ? `Tie: ${winners.join(' and ')}` : `${winners[0]} wins!`),
+      el('ol', { className: 'results' }, ...ranked.map(r => el('li', {}, `${r.name}: ${r.score}`))),
+      el('button', { className: 'wide primary', textContent: 'New game', onclick: newGameMenu })
+    );
+  }
+
+  const main = $('main'), scroll = main.scrollTop;
+  main.replaceChildren(...[results, ...cards, pastGames()].filter(Boolean));
+  main.scrollTop = scroll;
+
+  const pad = $('pad');
+  pad.hidden = !turn;
+  if (turn) {
+    const balls = state.players[turn.p].frames[turn.f];
+    const { standing, thrown } = rack(balls);
+    const keys = [];
+    for (let n = 0; n <= standing; n++) {
+      const tag = n === standing && thrown === 0 ? 'strike' : n === standing && thrown === 1 ? 'spare' : null;
+      keys.push(el('button', { className: tag ? 'primary' : '', onclick: () => roll(n) },
+        String(n), tag ? el('small', {}, tag) : null));
+    }
+    pad.replaceChildren(
+      el('div', { className: 'turn' },
+        el('strong', {}, state.players[turn.p].name),
+        el('span', {}, `Box ${turn.f + 1} · Ball ${balls.length + 1}`)),
+      el('div', { className: 'keys' }, ...keys)
+    );
+  }
+
+  if (follow) {
+    // Bring the current bowler (or the results) into view above the keypad.
+    const target = turn ? cards[turn.p] : results;
+    const top = target.offsetTop - main.offsetTop;
+    if (top < main.scrollTop || top + target.offsetHeight > main.scrollTop + main.clientHeight)
+      main.scrollTop = top - 12;
+  }
+}
+
+function render(follow) {
+  const playing = state.screen === 'game' && state.players.length > 0;
+  $('undo').hidden = $('menu').hidden = !playing;
+  $('undo').disabled = !state.history.length;
+  if (playing) renderGame(follow);
+  else { $('pad').hidden = true; renderSetup(); }
+}
+
+$('undo').onclick = undo;
+$('menu').onclick = newGameMenu;
+render(true);
+
+// Offline support, and keep the screen awake where the phone allows it.
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('sw.js').catch(() => {});
+  navigator.serviceWorker.ready.then(() => {
+    offlineReady = true;
+    const note = $('offline');
+    if (note) note.textContent = '✓ Saved for offline use';
+  });
+}
+function stayAwake() {
+  if (document.visibilityState === 'visible' && navigator.wakeLock)
+    navigator.wakeLock.request('screen').catch(() => {});
+}
+document.addEventListener('visibilitychange', stayAwake);
+document.addEventListener('click', stayAwake, { once: true });
+</script>
+</body>
+</html>
